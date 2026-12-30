@@ -1,0 +1,54 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = 'io.github.zeroline00'
+version = '0.1.0'
+
+def bootVersion = findProperty('bootVersion') ?: '4.2.1'
+
+repositories { mavenCentral() }
+
+java {
+    withSourcesJar()
+    toolchain { languageVersion = JavaLanguageVersion.of(findProperty('javaVersion') ?: 21) }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-parameters'
+}
+
+dependencies {
+    def boot = platform("org.springframework.boot:spring-boot-dependencies:$bootVersion")
+
+    // the application under test already has all of these
+    compileOnly boot
+    compileOnly 'org.springframework.kafka:spring-kafka'
+    compileOnly 'org.springframework.kafka:spring-kafka-test'
+    compileOnly 'org.springframework:spring-test'
+    compileOnly 'org.springframework:spring-tx'
+    compileOnly 'org.junit.jupiter:junit-jupiter-api'
+    compileOnly 'org.junit.platform:junit-platform-commons'
+
+    testImplementation boot
+    testImplementation 'org.springframework.boot:spring-boot-starter-kafka'
+    testImplementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.kafka:spring-kafka-test'
+    testImplementation 'org.junit.platform:junit-platform-testkit'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'com.h2database:h2'
+}
+
+test {
+    useJUnitPlatform()
+    // fixtures are run by the tests through the JUnit test kit, not on their own
+    exclude '**/fixtures/**'
+    testLogging { events 'failed'; exceptionFormat 'full' }
+}
+
+publishing {
+    publications { library(MavenPublication) { from components.java } }
+}
