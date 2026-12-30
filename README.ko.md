@@ -100,6 +100,8 @@ spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}
 
 ## 하지 않는 것
 
+- **지금까지 H2에서만 확인했습니다.** MySQL과 PostgreSQL은 잠금 동작이 달라, 다음 버전에서 다룰
+  예정입니다.
 - `topics`로 선언한 레코드 리스너만 지원합니다. 배치 리스너, 토픽 패턴, `topicPartitions`는 안 됩니다.
 - Kafka 트랜잭션과 `enable.auto.commit=true`는 안 되고, classic 그룹 프로토콜만 지원합니다.
 - 네트워크·브로커 장애는 다루지 않습니다. Toxiproxy를 보세요.

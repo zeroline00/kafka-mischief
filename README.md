@@ -103,6 +103,8 @@ has an `@EmbeddedKafka` broker and every consumer factory points at it.
 
 ## What it does not do
 
+- **Tested with H2 only so far.** MySQL and PostgreSQL lock differently; support for them is
+  planned for a later version.
 - Only record listeners declared with `topics`. No batch listeners, topic patterns or
   `topicPartitions`.
 - No Kafka transactions, no `enable.auto.commit=true`, classic consumer group protocol only.
