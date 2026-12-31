@@ -61,6 +61,7 @@ git clone https://github.com/zeroline00/kafka-mischief
 cd kafka-mischief && ./gradlew publishToMavenLocal
 ```
 
+<!-- x-release-please-start-version -->
 ```groovy
 repositories { mavenLocal(); mavenCentral() }
 
@@ -70,6 +71,7 @@ dependencies {
     testImplementation 'org.springframework.kafka:spring-kafka-test'
 }
 ```
+<!-- x-release-please-end -->
 
 Spring Boot 4.1·4.2에서 확인했고, 바이트코드는 Java 17입니다. 클라이언트가 내장 브로커를 보게 하세요.
 

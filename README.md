@@ -62,6 +62,7 @@ git clone https://github.com/zeroline00/kafka-mischief
 cd kafka-mischief && ./gradlew publishToMavenLocal
 ```
 
+<!-- x-release-please-start-version -->
 ```groovy
 repositories { mavenLocal(); mavenCentral() }
 
@@ -71,6 +72,7 @@ dependencies {
     testImplementation 'org.springframework.kafka:spring-kafka-test'
 }
 ```
+<!-- x-release-please-end -->
 
 Tested with Spring Boot 4.1 and 4.2 on Java 17 bytecode. Point the clients at the embedded broker:
 
