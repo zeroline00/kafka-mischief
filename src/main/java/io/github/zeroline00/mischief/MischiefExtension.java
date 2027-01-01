@@ -17,6 +17,7 @@ import org.junit.platform.commons.support.AnnotationSupport;
 
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+/** Turns a {@link MischiefTest} method into one test invocation per fault. */
 class MischiefExtension implements TestTemplateInvocationContextProvider {
 
     @Override
@@ -81,6 +82,7 @@ class MischiefExtension implements TestTemplateInvocationContextProvider {
             };
         }
 
+        /** Runs after {@code @BeforeEach}, so the listener starts on freshly reset data. */
         @Override
         public void beforeTestExecution(ExtensionContext context) {
             run = new Run(SpringExtension.getApplicationContext(context), test.listener(), fault,
@@ -96,6 +98,7 @@ class MischiefExtension implements TestTemplateInvocationContextProvider {
             }
         }
 
+        /** Adds the fault and the record it hit to the failure message. */
         @Override
         public void handleTestExecutionException(ExtensionContext context, Throwable failure) throws Throwable {
             if (fault == Fault.NONE || run == null || !run.fired()) {

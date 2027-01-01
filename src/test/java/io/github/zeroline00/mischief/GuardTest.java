@@ -3,13 +3,17 @@ package io.github.zeroline00.mischief;
 import io.github.zeroline00.mischief.fixtures.plain.PlainFixture;
 import io.github.zeroline00.mischief.fixtures.shop.AutoCommitFixture;
 import io.github.zeroline00.mischief.fixtures.shop.ConcurrentFixture;
+import io.github.zeroline00.mischief.fixtures.shop.InterceptorFixture;
 import io.github.zeroline00.mischief.fixtures.shop.LatestOffsetFixture;
 import io.github.zeroline00.mischief.fixtures.shop.LeftoverFixture;
 import io.github.zeroline00.mischief.fixtures.shop.OtherBrokerFixture;
 import io.github.zeroline00.mischief.fixtures.shop.Shop;
 import io.github.zeroline00.mischief.fixtures.shop.Shop.Guard;
+import io.github.zeroline00.mischief.fixtures.shop.SharedGroupFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -83,5 +87,37 @@ class GuardTest {
         // the second consumer finishes first, so the check the first one then makes sees its row
         assertThat(outcome.failures()).isEmpty();
         assertThat(outcome.succeeded()).isEqualTo(2);
+    }
+
+    @Test
+    void aFaultThatHappenedButWasNotWaitedForDoesNotPass() {
+        var outcome = MischiefTestKit.run(Guard.NONE, "sleepsInsteadOfWaiting");
+
+        assertThat(outcome.failures()).singleElement().asString()
+                .contains("CRASH_BEFORE_COMMIT", "awaitSettled");
+    }
+
+    @Test
+    void releasingAnOverlapTakesItsTransactionListenerAway() {
+        var manager = new DataSourceTransactionManager();
+
+        new RebalanceOverlap(null, java.util.List.of(manager)).release();
+
+        assertThat(manager.getTransactionExecutionListeners()).isEmpty();
+    }
+
+    @Test
+    void theSecondConsumerKeepsTheRecordInterceptor() {
+        var outcome = MischiefTestKit.run(InterceptorFixture.class, "intercepted");
+
+        assertThat(outcome.failures()).isEmpty();
+    }
+
+    @Test
+    void aRunThatCannotStartLeavesTheListenerRunning() {
+        var outcome = MischiefTestKit.run(SharedGroupFixture.class, "sharedGroup");
+
+        assertThat(outcome.failures()).isNotEmpty();
+        assertThat(SharedGroupFixture.underTest.isRunning()).isTrue();
     }
 }

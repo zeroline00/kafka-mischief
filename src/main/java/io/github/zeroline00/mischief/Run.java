@@ -31,6 +31,7 @@ import org.springframework.transaction.support.AbstractPlatformTransactionManage
 final class Run {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
+    /** How long the group has to stay at the end of the topics before it counts as settled. */
     private static final Duration QUIET = Duration.ofMillis(300);
 
     private final Fault fault;
@@ -41,13 +42,23 @@ final class Run {
     private final Map<ConsumerFactory<Object, Object>, ConsumerPostProcessor<Object, Object>> wrappers =
             new LinkedHashMap<>();
     private final Injection injection;
+    /** The listener has been stopped by this run, so {@link #close()} may have to start it. */
+    private boolean stopped;
+    /** {@link #start()} got all the way through. */
+    private boolean started;
     private boolean driven;
+    /** True only while this class is starting the listener under test. */
     private boolean wrapping;
+    /** The factory that created the listener's consumers; known once the listener has started. */
     private ConsumerFactory<Object, Object> factory;
     private int concurrency;
     private List<TopicPartition> partitions;
     private Map<TopicPartition, Long> startOffsets;
 
+    /**
+     * Looks up the listener and refuses setups that are unsafe or cannot be tested. Nothing is
+     * changed on the broker or the listener until {@link #start()}.
+     */
     Run(ApplicationContext context, String listener, Fault fault, boolean stallBeforeListener) {
         this.fault = fault;
         // only an embedded broker: this changes group offsets and removes group members
@@ -76,6 +87,7 @@ final class Run {
         return (List) List.copyOf(context.getBeansOfType(ConsumerFactory.class).values());
     }
 
+    /** Rejects a consumer factory that points elsewhere or commits offsets by itself. */
     private static void check(ConsumerFactory<Object, Object> consumers, String embedded) {
         Map<String, Object> config = consumers.getConfigurationProperties();
         Object servers = config.get(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG);
@@ -104,6 +116,7 @@ final class Run {
                         .map(partition -> new TopicPartition(topic.name(), partition.partition())))
                 .toList();
         container.stop();
+        stopped = true;
         startOffsets = endOffsets();
         get(admin.alterConsumerGroupOffsets(group, startOffsets.entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> new OffsetAndMetadata(e.getValue())))).all());
@@ -117,6 +130,7 @@ final class Run {
             concurrent.setConcurrency(1);
         }
         startContainer();
+        started = true;
     }
 
     /**
@@ -143,14 +157,16 @@ final class Run {
         startContainer();
     }
 
+    /** True if there was nothing to do, or the fault was both played out and hit a record. */
     boolean fired() {
-        return injection == null || injection.fired();
+        return injection == null || driven && injection.fired();
     }
 
     String affected() {
         return injection == null ? "" : injection.affected();
     }
 
+    /** See {@link Mischief#awaitSettled()}. */
     void awaitSettled() {
         if (injection != null && !driven) {
             driven = true;
@@ -167,17 +183,27 @@ final class Run {
         }
     }
 
+    /** Removes the fault and leaves the listener running, also after a failed {@link #start()}. */
     void close() {
         try {
             if (injection != null) {
                 injection.release();
                 wrappers.forEach(ConsumerFactory::removePostProcessor);
+            }
+            // without a fault, a listener that started properly can simply keep running
+            if (stopped && (injection != null || !started)) {
                 container.stop();
                 if (concurrency > 0
                         && container instanceof ConcurrentMessageListenerContainer<?, ?> concurrent) {
                     concurrent.setConcurrency(concurrency);
                 }
-                startContainer();
+                if (started) {
+                    startContainer();
+                }
+                else {
+                    // the start failed: do not wait for an assignment that may never come
+                    container.start();
+                }
             }
         }
         finally {
@@ -196,6 +222,7 @@ final class Run {
         awaitAssignment(container);
     }
 
+    /** Blocks until the container has all partitions of the listener's topics. */
     void awaitAssignment(MessageListenerContainer target) {
         ContainerTestUtils.waitForAssignment(target, partitions.size());
     }
@@ -240,6 +267,7 @@ final class Run {
         return false;
     }
 
+    /** True if the group's committed offset has reached the given end of every partition. */
     private boolean committedAll(Map<TopicPartition, Long> end) {
         Map<TopicPartition, OffsetAndMetadata> committed =
                 get(admin.listConsumerGroupOffsets(group).partitionsToOffsetAndMetadata());
@@ -257,6 +285,7 @@ final class Run {
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().offset()));
     }
 
+    /** Waits for an admin call, turning checked exceptions into unchecked ones. */
     static <T> T get(org.apache.kafka.common.KafkaFuture<T> future) {
         try {
             return future.get();

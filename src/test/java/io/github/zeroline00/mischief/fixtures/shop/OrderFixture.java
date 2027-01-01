@@ -53,6 +53,12 @@ public class OrderFixture {
         kafka.send("orders", "order-1");
     }
 
+    @MischiefTest(listener = "orders", faults = Fault.CRASH_BEFORE_COMMIT)
+    void sleepsInsteadOfWaiting(Mischief mischief) throws InterruptedException {
+        kafka.send("orders", "order-1");
+        Thread.sleep(3000);
+    }
+
     void orderOnce(Mischief mischief) {
         kafka.send("orders", "order-1");
         mischief.awaitSettled();
