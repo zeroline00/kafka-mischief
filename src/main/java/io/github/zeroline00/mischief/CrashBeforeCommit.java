@@ -25,6 +25,7 @@ final class CrashBeforeCommit implements Injection {
 
     @Override
     public Consumer<Object, Object> wrap(Consumer<Object, Object> consumer) {
+        // per consumer: once dead, it polls nothing and commits nothing until the restart replaces it
         AtomicBoolean dead = new AtomicBoolean();
         StringBuffer polled = new StringBuffer();
         return Consumers.intercept(consumer, (method, args, real) -> {
@@ -56,6 +57,7 @@ final class CrashBeforeCommit implements Injection {
 
     @Override
     public void drive() {
+        // no crash within the timeout: leave it, and let the caller report that it never happened
         if (await(crashed, Duration.ofSeconds(20))) {
             restart.run();
         }

@@ -101,7 +101,8 @@ A run whose fault never happened fails, so a test cannot pass by accident.
 ## Safety
 
 The tool changes consumer group offsets and removes group members. It refuses to run unless the test
-has an `@EmbeddedKafka` broker and every consumer factory points at it.
+has an `@EmbeddedKafka` broker and every `ConsumerFactory` bean points at it. A factory that is not a
+bean, or a `bootstrap.servers` set on the listener itself, is not checked.
 
 ## What it does not do
 

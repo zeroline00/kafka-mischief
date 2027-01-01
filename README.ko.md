@@ -98,7 +98,8 @@ spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}
 ## 안전
 
 이 도구는 컨슈머 그룹 오프셋을 바꾸고 그룹 멤버를 내보냅니다. `@EmbeddedKafka` 브로커가 있고 모든
-컨슈머 팩토리가 그 브로커를 가리킬 때만 실행합니다.
+`ConsumerFactory` 빈이 그 브로커를 가리킬 때만 실행합니다. 빈이 아닌 팩토리나 리스너에 직접 지정한
+`bootstrap.servers` 는 검사하지 않습니다.
 
 ## 하지 않는 것
 
